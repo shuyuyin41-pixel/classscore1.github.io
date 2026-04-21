@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>班级积分榜</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&family=Bebas+Neue&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg:        #08080e;
+  --bg2:       #0e0e1a;
+  --card:      #111120;
+  --card2:     #161628;
+  --border:    rgba(255,255,255,0.07);
+  --border2:   rgba(255,255,255,0.13);
+  --gold:      #f5c842;
+  --gold2:     #e8a800;
+  --gold-glow: rgba(245,200,66,0.25);
+  --silver:    #c8d6e0;
+  --silver2:   #8fa8b8;
+  --bronze:    #d4895a;
+  --bronze2:   #a05c30;
+  --accent:    #5b8cff;
+  --accent2:   #3d6de0;
+  --red:       #ff4d6d;
+  --green:     #2ee89a;
+  --text:      #e8eaf2;
+  --muted:     #4a4e68;
+  --muted2:    #2e3152;
+}
+
+html, body { height: 100%; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Noto Sans SC', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── ANIMATED BG ── */
+.bg-layer {
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  overflow: hidden;
+}
+.bg-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.025);
+  animation: ringPulse 8s ease-in-out infinite;
+}
+.bg-ring:nth-child(1) { width: 600px; height: 600px; top: -200px; left: -150px; animation-delay: 0s; }
+.bg-ring:nth-child(2) { width: 900px; height: 900px; top: -350px; left: -400px; animation-delay: 2s; }
+.bg-ring:nth-child(3) { width: 500px; height: 500px; bottom: -200px; right: -100px; animation-delay: 4s; }
+@keyframes ringPulse {
+  0%, 100% { opacity: 0.4; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.04); }
+}
+.bg-glow1 {
+  position: absolute; width: 700px; height: 400px;
+  top: -100px; left: -100px;
+  background: radial-gradient(ellipse, rgba(91,140,255,0.06) 0%, transparent 70%);
+}
+.bg-glow2 {
+  position: absolute; width: 600px; height: 600px;
+  bottom: -200px; right: -150px;
+  background: radial-gradient(ellipse, rgba(245,200,66,0.05) 0%, transparent 70%);
+}
+
+/* ── HEADER ── */
+header {
+  position: relative; z-index: 2;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 22px 36px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(8,8,14,0.8);
+  backdrop-filter: blur(10px);
+}
+.logo-area { display: flex; align-items: baseline; gap: 14px; }
+.logo-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(28px, 4vw, 52px);
+  letter-spacing: 5px;
+  color: #fff;
+  text-shadow: 0 0 30px rgba(91,140,255,0.5);
+  line-height: 1;
+}
+.logo-sub {
+  font-size: 11px; letter-spacing: 4px; color: var(--muted);
+  text-transform: uppercase; padding-bottom: 2px;
+}
+.header-right { display: flex; gap: 10px; align-items: center; }
+.hbtn {
+  display: flex; align-items: center; gap: 7px;
+  padding: 9px 18px; border-radius: 8px;
+  font-family: 'Noto Sans SC', sans-serif; font-size: 13px; font-weight: 500;
+  cursor: pointer; transition: all 0.2s; border: 1px solid var(--border2);
+  background: transparent; color: var(--muted); letter-spacing: 1px;
+}
+.hbtn:hover { background: rgba(255,255,255,0.06); color: var(--text); }
+.hbtn.danger:hover { border-color: var(--red); color: var(--red); background: rgba(255,77,109,0.08); }
+.hbtn svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+/* ── MAIN LAYOUT ── */
+.main {
+  position: relative; z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 20px;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 24px 28px;
+  min-height: calc(100vh - 88px);
+}
+@media (max-width: 900px) { .main { grid-template-columns: 1fr; } }
+
+/* ── LEADERBOARD ── */
+.lb-wrap { display: flex; flex-direction: column; gap: 10px; }
+
+.lb-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 80px 1fr 200px 130px;
+  align-items: center;
+  gap: 0;
+  padding: 0;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  overflow: hidden;
+  transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+  cursor: default;
+}
+.lb-card:hover { transform: translateX(4px); }
+
+/* rank stripe */
+.lb-rank-col {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 22px 0;
+  border-right: 1px solid var(--border);
+  position: relative;
+}
+.rank-num {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 13px; font-weight: 700;
+  letter-spacing: 1px; color: var(--muted);
+}
+.rank-medal { font-size: 30px; line-height: 1; }
+.lb-card.rank-1 { border-color: rgba(245,200,66,0.3); box-shadow: 0 0 40px rgba(245,200,66,0.06), inset 0 0 60px rgba(245,200,66,0.02); }
+.lb-card.rank-2 { border-color: rgba(200,214,224,0.2); box-shadow: inset 0 0 60px rgba(200,214,224,0.01); }
+.lb-card.rank-3 { border-color: rgba(212,137,90,0.2); box-shadow: inset 0 0 60px rgba(212,137,90,0.02); }
+.lb-card.rank-1 .lb-rank-col { background: rgba(245,200,66,0.06); border-right-color: rgba(245,200,66,0.15); }
+.lb-card.rank-2 .lb-rank-col { background: rgba(200,214,224,0.03); border-right-color: rgba(200,214,224,0.1); }
+.lb-card.rank-3 .lb-rank-col { background: rgba(212,137,90,0.04); border-right-color: rgba(212,137,90,0.1); }
+
+/* leading glow bar */
+.lb-card::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+}
+.lb-card.rank-1::before { background: linear-gradient(180deg, var(--gold), var(--gold2)); }
+.lb-card.rank-2::before { background: linear-gradient(180deg, var(--silver), var(--silver2)); }
+.lb-card.rank-3::before { background: linear-gradient(180deg, var(--bronze), var(--bronze2)); }
+.lb-card.rank-4::before, .lb-card.rank-5::before, .lb-card.rank-6::before {
+  background: linear-gradient(180deg, var(--accent), var(--accent2));
+  opacity: 0.5;
+}
+
+/* info col */
+.lb-info-col { padding: 18px 20px; }
+.lb-name {
+  font-size: clamp(20px, 2.5vw, 28px);
+  font-weight: 900; color: #fff; letter-spacing: 2px;
+  line-height: 1.1;
+}
+.lb-times { font-size: 12px; color: var(--muted); margin-top: 5px; letter-spacing: 1px; }
+
+/* bar col */
+.lb-bar-col { padding: 0 20px; }
+.lb-bar-label { font-size: 10px; color: var(--muted); letter-spacing: 2px; margin-bottom: 6px; text-transform: uppercase; }
+.lb-bar-track { height: 6px; background: rgba(255,255,255,0.05); border-radius: 3px; overflow: hidden; }
+.lb-bar-fill {
+  height: 100%; border-radius: 3px;
+  background: linear-gradient(90deg, var(--accent2), var(--accent));
+  transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.lb-card.rank-1 .lb-bar-fill { background: linear-gradient(90deg, var(--gold2), var(--gold)); }
+.lb-card.rank-2 .lb-bar-fill { background: linear-gradient(90deg, var(--silver2), var(--silver)); }
+.lb-card.rank-3 .lb-bar-fill { background: linear-gradient(90deg, var(--bronze2), var(--bronze)); }
+.lb-add-info { font-size: 11px; color: var(--muted); margin-top: 7px; }
+
+/* score col */
+.lb-score-col {
+  padding: 18px 24px 18px 8px;
+  text-align: right;
+  border-left: 1px solid var(--border);
+}
+.lb-score-num {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(38px, 4vw, 56px);
+  line-height: 1;
+  letter-spacing: 2px;
+}
+.lb-card.rank-1 .lb-score-num { color: var(--gold); text-shadow: 0 0 30px var(--gold-glow); }
+.lb-card.rank-2 .lb-score-num { color: var(--silver); }
+.lb-card.rank-3 .lb-score-num { color: var(--bronze); }
+.lb-card.rank-4 .lb-score-num, .lb-card.rank-5 .lb-score-num, .lb-card.rank-6 .lb-score-num { color: var(--accent); }
+.lb-score-unit { font-size: 11px; color: var(--muted); letter-spacing: 3px; margin-top: 3px; text-align: right; }
+
+@keyframes numJump {
+  0% { transform: scale(1.6) translateY(-6px); opacity: 0.3; }
+  60% { transform: scale(1.1) translateY(2px); opacity: 1; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+.jump { animation: numJump 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+
+/* ── SPARKLE ── */
+.sparkle-host { position: fixed; inset: 0; pointer-events: none; z-index: 500; overflow: hidden; }
+.sp {
+  position: absolute;
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--gold);
+  pointer-events: none;
+}
+@keyframes spFly {
+  0% { transform: translate(0,0) scale(1); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(0); opacity: 0; }
+}
+
+/* ── SIDE PANEL ── */
+.side { display: flex; flex-direction: column; gap: 14px; }
+
+.side-section {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 14px; padding: 20px;
+}
+.sec-label {
+  font-size: 10px; letter-spacing: 4px; color: var(--muted);
+  text-transform: uppercase; margin-bottom: 16px;
+  display: flex; align-items: center; gap: 8px;
+}
+.sec-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+.stu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+.stu-btn {
+  position: relative; overflow: hidden;
+  background: var(--card2); border: 1px solid var(--border);
+  border-radius: 12px; padding: 16px 10px 14px;
+  cursor: pointer; transition: all 0.22s; text-align: center;
+}
+.stu-btn::before {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 0%, rgba(91,140,255,0.12), transparent 65%);
+  opacity: 0; transition: opacity 0.3s;
+}
+.stu-btn:hover::before { opacity: 1; }
+.stu-btn:hover { border-color: rgba(91,140,255,0.5); transform: translateY(-3px); box-shadow: 0 10px 32px rgba(0,0,0,0.4); }
+.stu-btn:active { transform: translateY(0) scale(0.97); }
+
+.stu-av {
+  width: 46px; height: 46px; border-radius: 50%;
+  margin: 0 auto 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 900; border: 2px solid var(--border2);
+  transition: all 0.22s;
+  position: relative; z-index: 1;
+}
+.stu-btn:hover .stu-av { transform: scale(1.1); }
+.stu-n { font-size: 15px; font-weight: 700; position: relative; z-index: 1; }
+.stu-s {
+  font-family: 'Bebas Neue', sans-serif; font-size: 24px; letter-spacing: 1px;
+  margin-top: 4px; position: relative; z-index: 1;
+}
+.stu-c { font-size: 10px; color: var(--muted); margin-top: 2px; position: relative; z-index: 1; letter-spacing: 1px; }
+.stu-hint { font-size: 9px; letter-spacing: 2px; color: var(--accent); opacity: 0; transition: opacity 0.2s; margin-top: 4px; position: relative; z-index: 1; }
+.stu-btn:hover .stu-hint { opacity: 1; }
+
+/* ── MODAL ── */
+.overlay {
+  position: fixed; inset: 0;
+  background: rgba(4,4,10,0.92);
+  backdrop-filter: blur(12px) saturate(0.7);
+  z-index: 200;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.28s;
+}
+.overlay.open { opacity: 1; pointer-events: all; }
+
+.modal {
+  background: var(--card);
+  border: 1px solid var(--border2);
+  border-radius: 20px;
+  width: 100%; max-width: 480px;
+  padding: 32px;
+  position: relative;
+  box-shadow: 0 32px 100px rgba(0,0,0,0.9), 0 0 60px rgba(91,140,255,0.08);
+  transform: translateY(30px) scale(0.94);
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.overlay.open .modal { transform: translateY(0) scale(1); }
+
+.modal-x {
+  position: absolute; top: 16px; right: 16px;
+  width: 32px; height: 32px; border-radius: 8px;
+  background: transparent; border: 1px solid var(--border2);
+  color: var(--muted); font-size: 18px; line-height: 1;
+  cursor: pointer; transition: all 0.2s;
+  display: flex; align-items: center; justify-content: center;
+}
+.modal-x:hover { border-color: var(--red); color: var(--red); background: rgba(255,77,109,0.08); }
+
+.modal-tag { font-size: 10px; letter-spacing: 4px; color: var(--accent); text-transform: uppercase; margin-bottom: 6px; }
+.modal-title { font-size: 34px; font-weight: 900; color: #fff; margin-bottom: 4px; letter-spacing: 2px; }
+.modal-meta {
+  font-size: 13px; color: var(--muted); margin-bottom: 26px;
+  padding-bottom: 20px; border-bottom: 1px solid var(--border);
+  display: flex; gap: 16px; flex-wrap: wrap;
+}
+.modal-meta span { color: var(--text); font-weight: 700; }
+
+/* big number picker */
+.picker-wrap { margin-bottom: 24px; }
+.picker-top { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 10px; }
+.picker-label { font-size: 12px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; }
+.picker-display {
+  display: flex; align-items: baseline; gap: 6px;
+}
+.picker-big {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 72px; line-height: 1; color: var(--gold);
+  text-shadow: 0 0 30px rgba(245,200,66,0.3);
+  transition: all 0.15s;
+  min-width: 88px; text-align: right;
+}
+.picker-unit { font-size: 16px; color: var(--muted); padding-bottom: 8px; }
+
+/* custom range */
+.range-wrap { position: relative; }
+input[type=range] {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 8px; border-radius: 4px; outline: none; cursor: pointer;
+  background: var(--muted2);
+  transition: background 0.15s;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 26px; height: 26px; border-radius: 50%;
+  background: var(--gold);
+  border: 3px solid var(--bg);
+  box-shadow: 0 0 16px rgba(245,200,66,0.5);
+  cursor: pointer; transition: transform 0.15s;
+}
+input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+.range-ticks {
+  display: flex; justify-content: space-between;
+  margin-top: 8px; padding: 0 2px;
+}
+.tick { font-size: 11px; color: var(--muted); font-family: 'Rajdhani', sans-serif; font-weight: 600; }
+
+/* quick buttons */
+.quick-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; margin-bottom: 24px; }
+.qbtn {
+  padding: 10px 0;
+  background: var(--card2); border: 1px solid var(--border);
+  border-radius: 8px; color: var(--text); font-size: 16px; font-weight: 700;
+  cursor: pointer; transition: all 0.15s;
+  font-family: 'Rajdhani', sans-serif;
+}
+.qbtn:hover { background: rgba(91,140,255,0.15); border-color: var(--accent); color: var(--accent); }
+.qbtn.active { background: rgba(245,200,66,0.12); border-color: var(--gold); color: var(--gold); }
+
+/* confirm */
+.confirm-btn {
+  width: 100%; padding: 16px;
+  background: linear-gradient(135deg, var(--accent2), var(--accent));
+  border: none; border-radius: 12px;
+  color: #fff; font-family: 'Noto Sans SC', sans-serif;
+  font-size: 17px; font-weight: 900; letter-spacing: 3px;
+  cursor: pointer; transition: all 0.2s;
+  box-shadow: 0 8px 30px rgba(91,140,255,0.3);
+}
+.confirm-btn:hover { transform: translateY(-2px); box-shadow: 0 14px 40px rgba(91,140,255,0.4); }
+.confirm-btn:active { transform: scale(0.98); }
+.confirm-btn .plus { font-size: 22px; }
+
+/* ── RESET DIALOG ── */
+.rdoverlay {
+  position: fixed; inset: 0;
+  background: rgba(4,4,10,0.95); backdrop-filter: blur(14px);
+  z-index: 300; display: flex; align-items: center; justify-content: center; padding: 20px;
+  opacity: 0; pointer-events: none; transition: opacity 0.2s;
+}
+.rdoverlay.open { opacity: 1; pointer-events: all; }
+.rdbox {
+  background: var(--card); border: 1px solid rgba(255,77,109,0.35);
+  border-radius: 18px; width: 100%; max-width: 380px; padding: 32px;
+  text-align: center;
+  box-shadow: 0 0 80px rgba(255,77,109,0.12);
+  transform: scale(0.9); transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+}
+.rdoverlay.open .rdbox { transform: scale(1); }
+.rd-icon { font-size: 42px; margin-bottom: 14px; }
+.rd-title { font-size: 22px; font-weight: 900; color: var(--red); margin-bottom: 10px; }
+.rd-desc { font-size: 14px; color: var(--muted); line-height: 1.8; margin-bottom: 26px; }
+.rd-row { display: flex; gap: 12px; }
+.rdbtn {
+  flex: 1; padding: 13px; border-radius: 10px;
+  font-size: 15px; font-weight: 700; cursor: pointer; transition: all 0.2s;
+  font-family: 'Noto Sans SC', sans-serif; letter-spacing: 1px;
+}
+.rdbtn.cancel { background: transparent; border: 1px solid var(--border2); color: var(--muted); }
+.rdbtn.cancel:hover { color: var(--text); border-color: var(--text); }
+.rdbtn.go { background: var(--red); border: 1px solid var(--red); color: #fff; }
+.rdbtn.go:hover { background: #ff6b85; }
+
+/* ── TOAST ── */
+.toast {
+  position: fixed; bottom: 30px; left: 50%;
+  transform: translateX(-50%) translateY(16px);
+  background: #fff; color: #111;
+  padding: 11px 28px; border-radius: 40px;
+  font-size: 14px; font-weight: 700; letter-spacing: 1px;
+  z-index: 999; opacity: 0;
+  transition: all 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  pointer-events: none; white-space: nowrap;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast.gold { background: var(--gold); }
+.toast.blue { background: var(--accent); color: #fff; }
+
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- Background decoration -->
+<div class="bg-layer">
+  <div class="bg-ring"></div><div class="bg-ring"></div><div class="bg-ring"></div>
+  <div class="bg-glow1"></div><div class="bg-glow2"></div>
+</div>
+<div class="sparkle-host" id="sparkles"></div>
+
+<!-- Header -->
+<header>
+  <div class="logo-area">
+    <div class="logo-title">班级积分榜</div>
+    <div class="logo-sub">Class Scoring System</div>
+  </div>
+  <div class="header-right">
+    <button class="hbtn" onclick="exportRecords()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      导出记录
+    </button>
+    <button class="hbtn danger" onclick="openReset()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+      重置数据
+    </button>
+  </div>
+</header>
+
+<!-- Main -->
+<div class="main">
+  <!-- Leaderboard -->
+  <div class="lb-wrap" id="lb"></div>
+
+  <!-- Side -->
+  <div class="side">
+    <div class="side-section">
+      <div class="sec-label">选择学生加分</div>
+      <div class="stu-grid" id="stu-grid"></div>
+    </div>
+    <div class="side-section" style="padding: 16px 20px;">
+      <div style="font-size:11px;color:var(--muted);letter-spacing:2px;line-height:1.9;">
+        · 单次最多加 10 分<br>
+        · 可多次打分，累计计算<br>
+        · 数据自动保存到本地<br>
+        · 投影模式请全屏显示
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Score Modal -->
+<div class="overlay" id="overlay" onclick="overlayClick(event)">
+  <div class="modal" id="modal">
+    <button class="modal-x" onclick="closeModal()">×</button>
+    <div class="modal-tag">为同学加分 · Add Score</div>
+    <div class="modal-title" id="m-name">—</div>
+    <div class="modal-meta">
+      当前积分：<span id="m-score">0</span> 分
+      &nbsp;·&nbsp; 共打分 <span id="m-times">0</span> 次
+    </div>
+
+    <div class="picker-wrap">
+      <div class="picker-top">
+        <span class="picker-label">本次加分</span>
+        <div class="picker-display">
+          <div class="picker-big" id="m-big">5</div>
+          <div class="picker-unit">分</div>
+        </div>
+      </div>
+      <div class="range-wrap">
+        <input type="range" id="m-range" min="0" max="10" step="1" value="5" oninput="onRange(this)">
+        <div class="range-ticks">
+          <span class="tick">0</span><span class="tick">1</span><span class="tick">2</span>
+          <span class="tick">3</span><span class="tick">4</span><span class="tick">5</span>
+          <span class="tick">6</span><span class="tick">7</span><span class="tick">8</span>
+          <span class="tick">9</span><span class="tick">10</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="quick-grid" id="m-quick"></div>
+
+    <button class="confirm-btn" id="m-confirm" onclick="submitScore()">
+      确 认 加 分 &nbsp;<span class="plus" id="m-plus">＋5</span>
+    </button>
+  </div>
+</div>
+
+<!-- Reset Dialog -->
+<div class="rdoverlay" id="rdoverlay">
+  <div class="rdbox">
+    <div class="rd-icon">⚠️</div>
+    <div class="rd-title">确认重置数据？</div>
+    <div class="rd-desc">此操作将清空全部学生的积分与打分记录，<br>操作完成后<strong style="color:var(--text)">无法恢复</strong>，请谨慎操作。</div>
+    <div class="rd-row">
+      <button class="rdbtn cancel" onclick="closeReset()">取消</button>
+      <button class="rdbtn go" onclick="doReset()">确认重置</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ─── DATA ─── */
+const STUDENTS = ['张亚', '李璧君', '李子叶', '郅惠丹', '曾新', '自致瑶'];
+const INITIALS  = ['ZY', 'LBJ', 'LZY', 'ZHD', 'ZX', 'ZZY'];
+const AV_COLORS = ['#5b8cff', '#ce93d8', '#2ee89a', '#f5c842', '#ff6b8a', '#80cbc4'];
+const SC_COLORS = ['#5b8cff', '#ce93d8', '#2ee89a', '#f5c842', '#ff6b8a', '#80cbc4'];
+const RANK_CLS  = ['rank-1','rank-2','rank-3','rank-4','rank-5','rank-6'];
+
+function initData() {
+  return {
+    scores:  Object.fromEntries(STUDENTS.map(n => [n, 0])),
+    counts:  Object.fromEntries(STUDENTS.map(n => [n, 0])),
+    log: []
+  };
+}
+
+function loadData() {
+  try { const s = localStorage.getItem('cls_v3'); if (s) return JSON.parse(s); } catch(e) {}
+  return initData();
+}
+
+function saveData() { localStorage.setItem('cls_v3', JSON.stringify(data)); }
+
+let data = loadData();
+let prevScores = {};
+
+/* ─── SORTED ─── */
+function sorted() {
+  return [...STUDENTS].sort((a, b) => data.scores[b] - data.scores[a]);
+}
+function maxScore() { return Math.max(1, ...STUDENTS.map(n => data.scores[n])); }
+
+/* ─── RENDER LEADERBOARD ─── */
+function renderLB() {
+  const order = sorted();
+  const mx    = maxScore();
+  const lb    = document.getElementById('lb');
+
+  order.forEach((name, i) => {
+    const sc  = data.scores[name];
+    const cnt = data.counts[name];
+    const pct = (sc / mx * 100).toFixed(1);
+    const rk  = RANK_CLS[i];
+    const idx = STUDENTS.indexOf(name);
+
+    let existingCard = document.getElementById('card-' + name);
+
+    if (!existingCard) {
+      const card = document.createElement('div');
+      card.className = 'lb-card ' + rk;
+      card.id = 'card-' + name;
+      card.innerHTML = `
+        <div class="lb-rank-col">
+          <div class="rank-medal" id="medal-${name}"></div>
+          <div class="rank-num" id="rnum-${name}">${i + 1}</div>
+        </div>
+        <div class="lb-info-col">
+          <div class="lb-name">${name}</div>
+          <div class="lb-times" id="times-${name}">打分 ${cnt} 次</div>
+        </div>
+        <div class="lb-bar-col">
+          <div class="lb-bar-label">积分进度</div>
+          <div class="lb-bar-track"><div class="lb-bar-fill" id="fill-${name}" style="width:${pct}%"></div></div>
+          <div class="lb-add-info" id="addinfo-${name}">最高分 ${mx} · 占比 ${pct}%</div>
+        </div>
+        <div class="lb-score-col">
+          <div class="lb-score-num" id="snum-${name}">${sc}</div>
+          <div class="lb-score-unit">积分</div>
+        </div>`;
+      lb.appendChild(card);
+      existingCard = card;
+    } else {
+      /* update class */
+      existingCard.className = 'lb-card ' + rk;
+      document.getElementById('rnum-' + name).textContent = i + 1;
+      document.getElementById('times-' + name).textContent = `打分 ${cnt} 次`;
+      document.getElementById('fill-' + name).style.width = pct + '%';
+      document.getElementById('addinfo-' + name).textContent = `最高分 ${mx} · 占比 ${pct}%`;
+
+      const snEl = document.getElementById('snum-' + name);
+      if (prevScores[name] !== undefined && prevScores[name] !== sc) {
+        snEl.textContent = sc;
+        snEl.classList.remove('jump');
+        void snEl.offsetWidth;
+        snEl.classList.add('jump');
+      } else {
+        snEl.textContent = sc;
+      }
+    }
+
+    /* medal */
+    const medalEl = document.getElementById('medal-' + name);
+    if (medalEl) medalEl.textContent = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '';
+
+    /* reorder DOM */
+    lb.appendChild(existingCard);
+  });
+
+  STUDENTS.forEach(n => prevScores[n] = data.scores[n]);
+}
+
+/* ─── RENDER SIDE CARDS ─── */
+function renderSide() {
+  const grid = document.getElementById('stu-grid');
+  if (!grid.children.length) {
+    STUDENTS.forEach((name, i) => {
+      const btn = document.createElement('div');
+      btn.className = 'stu-btn';
+      btn.id = 'sbtn-' + name;
+      btn.onclick = () => openModal(name);
+      btn.innerHTML = `
+        <div class="stu-av" id="sav-${name}" style="border-color:${AV_COLORS[i]};color:${AV_COLORS[i]}">${INITIALS[i]}</div>
+        <div class="stu-n">${name}</div>
+        <div class="stu-s" id="ss-${name}" style="color:${SC_COLORS[i]}">${data.scores[name]}</div>
+        <div class="stu-c" id="sc-${name}">${data.counts[name]} 次</div>
+        <div class="stu-hint">▶ 点击加分</div>`;
+      grid.appendChild(btn);
+    });
+  } else {
+    STUDENTS.forEach(name => {
+      const el = document.getElementById('ss-' + name);
+      const cl = document.getElementById('sc-' + name);
+      if (el) el.textContent = data.scores[name];
+      if (cl) cl.textContent = data.counts[name] + ' 次';
+    });
+  }
+}
+
+function render() { renderLB(); renderSide(); }
+
+/* ─── SPARKLES ─── */
+function spawnSparkles(x, y) {
+  const host = document.getElementById('sparkles');
+  const colors = ['#f5c842', '#5b8cff', '#2ee89a', '#ff6b8a', '#ffffff'];
+  for (let k = 0; k < 14; k++) {
+    const sp = document.createElement('div');
+    sp.className = 'sp';
+    const angle = Math.random() * Math.PI * 2;
+    const dist  = 40 + Math.random() * 90;
+    const dx    = Math.cos(angle) * dist;
+    const dy    = Math.sin(angle) * dist - 20;
+    sp.style.cssText = `left:${x}px;top:${y}px;background:${colors[k % colors.length]};--dx:${dx}px;--dy:${dy}px;animation:spFly ${0.5 + Math.random() * 0.4}s ease-out ${Math.random() * 0.15}s forwards;`;
+    host.appendChild(sp);
+    setTimeout(() => sp.remove(), 1200);
+  }
+}
+
+/* ─── MODAL ─── */
+let target = null;
+
+function openModal(name) {
+  target = name;
+  document.getElementById('m-name').textContent = name;
+  document.getElementById('m-score').textContent = data.scores[name];
+  document.getElementById('m-times').textContent = data.counts[name];
+  const r = document.getElementById('m-range');
+  r.value = 5;
+  syncRange(5);
+  buildQuick(5);
+  document.getElementById('overlay').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('overlay').classList.remove('open');
+  target = null;
+}
+
+function overlayClick(e) {
+  if (e.target === document.getElementById('overlay')) closeModal();
+}
+
+function onRange(el) {
+  const v = parseInt(el.value);
+  syncRange(v);
+  buildQuick(v);
+}
+
+function syncRange(v) {
+  document.getElementById('m-big').textContent = v;
+  document.getElementById('m-plus').textContent = '＋' + v;
+  const pct = v / 10 * 100;
+  const r = document.getElementById('m-range');
+  r.style.background = `linear-gradient(90deg, var(--gold) 0%, var(--gold) ${pct}%, var(--muted2) ${pct}%, var(--muted2) 100%)`;
+}
+
+function buildQuick(sel) {
+  const qg = document.getElementById('m-quick');
+  qg.innerHTML = '';
+  [0, 2, 3, 5, 7, 10].forEach(v => {
+    const b = document.createElement('button');
+    b.className = 'qbtn' + (v === sel ? ' active' : '');
+    b.textContent = v;
+    b.onclick = () => {
+      document.getElementById('m-range').value = v;
+      syncRange(v); buildQuick(v);
+    };
+    qg.appendChild(b);
+  });
+}
+
+function submitScore() {
+  if (!target) return;
+  const v = parseInt(document.getElementById('m-range').value);
+  data.scores[target] = (data.scores[target] || 0) + v;
+  data.counts[target] = (data.counts[target] || 0) + 1;
+  const ts = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  data.log.push({ time: ts, name: target, add: v, total: data.scores[target] });
+  saveData();
+  render();
+
+  /* sparkle from card position */
+  const card = document.getElementById('card-' + target);
+  if (card) {
+    const r = card.getBoundingClientRect();
+    spawnSparkles(r.left + r.width * 0.7, r.top + r.height * 0.5);
+  }
+
+  showToast(`${target} 获得 +${v} 分 → 累计 ${data.scores[target]} 分`, 'gold');
+  closeModal();
+}
+
+/* ─── RESET ─── */
+function openReset() { document.getElementById('rdoverlay').classList.add('open'); }
+function closeReset() { document.getElementById('rdoverlay').classList.remove('open'); }
+function doReset() {
+  data = initData();
+  prevScores = {};
+  document.getElementById('lb').innerHTML = '';
+  document.getElementById('stu-grid').innerHTML = '';
+  saveData();
+  render();
+  closeReset();
+  showToast('数据已重置', 'blue');
+}
+
+/* ─── EXPORT ─── */
+function exportRecords() {
+  const line = '─'.repeat(40);
+  let txt = `班级积分榜 · 导出记录\n${line}\n`;
+  txt += `导出时间：${new Date().toLocaleString('zh-CN')}\n\n`;
+  txt += `【当前排名】\n`;
+  sorted().forEach((n, i) => {
+    const medal = ['🥇','🥈','🥉'][i] || `第${i+1}名`;
+    txt += `  ${medal}  ${n.padEnd(4)}  ${data.scores[n]} 分（共 ${data.counts[n]} 次打分）\n`;
+  });
+  if (data.log.length) {
+    txt += `\n【打分明细 · 共 ${data.log.length} 条】\n`;
+    data.log.forEach((e, idx) => {
+      txt += `  ${String(idx + 1).padStart(3, '0')}  [${e.time}]  ${e.name.padEnd(4)} +${e.add} → 累计 ${e.total}\n`;
+    });
+  } else {
+    txt += `\n（暂无打分记录）\n`;
+  }
+  navigator.clipboard.writeText(txt)
+    .then(() => showToast('已复制到剪贴板 ✓'))
+    .catch(() => {
+      const ta = Object.assign(document.createElement('textarea'), { value: txt });
+      ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0;';
+      document.body.append(ta); ta.select(); document.execCommand('copy');
+      ta.remove(); showToast('已复制到剪贴板 ✓');
+    });
+}
+
+/* ─── TOAST ─── */
+let toastTimer;
+function showToast(msg, type = '') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (type ? ' ' + type : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+/* ─── KEYBOARD ─── */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeModal(); closeReset(); }
+});
+
+/* ─── INIT ─── */
+render();
+</script>
+</body>
+</html>
